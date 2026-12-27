@@ -287,18 +287,38 @@ comments and no omitted first-party paths.
 
 ### Formal pipeline (needs BDD100K and a GPU)
 
-The formal pipeline, in order:
+Replace `DATA_ROOT` with the BDD100K root, `MANIFEST_DIR` with the preflight
+output directory and `ANALYSIS_DIR` with a new analysis directory. The final
+`report` command uses the published evidence in this repository.
+
+For `data tertiles`, `--instance-root` is the training bitmask directory. For
+`extended-metrics`, it is the dataset root. Reuse the training split's
+`area_tertiles.json`. With only `--index` and `--output`, the command computes
+selective risk but omits image bands and instance coverage. See the
+[tertile reproduction notes](docs/verification/tertile-reproduction.md).
+
+Before training, calibration or evaluation, follow the [provenance instructions](.agents/skills/running-locked-segmentation-evals/SKILL.md#provenance-is-measured-never-typed)
+on the machine running the job. Set `DRIVEMETRICS_RUN_PROVENANCE` to the
+resulting JSON with the actual Git commit, lockfile hash and hardware. These
+commands stop if the variable is missing.
+
+For the SegFormer-B2 example with seed 17, replace `RUN_DIR` with
+`RUNS_ROOT/segformer_b2/seed-17`, where `RUNS_ROOT` holds all nine runs.
+For each run, use the same final checkpoint for both uncalibrated (`eval`)
+and calibrated (`eval_calibrated`) outputs. Build the index only when all
+nine sets of records are complete.
 
 ```bash
-driving-risk data preflight --config configs/protocols/bdd100k_semseg_v1.yaml --data-root PATH --output PATH
-driving-risk data tertiles --manifest PATH --labels-root PATH --instance-root PATH --output PATH
-driving-risk train --config configs/run_segformer_b2.yaml --manifest PATH --data-root PATH --seed 17 --output-dir PATH --device cuda
-driving-risk calibrate --config configs/protocols/bdd100k_semseg_v1.yaml --manifest PATH --checkpoint PATH --data-root PATH --output-dir PATH --device cuda
-driving-risk evaluate --config configs/protocols/bdd100k_semseg_v1.yaml --manifest PATH --checkpoint PATH --data-root PATH --output-dir PATH --device cuda --temperature PATH
-driving-risk index --runs-root PATH --config configs/protocols/bdd100k_semseg_v1.yaml --manifest PATH --risk-profile configs/risk_profiles/vru_priority.yaml --output PATH
-driving-risk aggregate --index PATH --output-dir PATH
-driving-risk gallery --index PATH --output PATH
-driving-risk extended-metrics --index PATH --output PATH
+driving-risk data preflight --config configs/protocols/bdd100k_semseg_v1.yaml --data-root DATA_ROOT --output MANIFEST_DIR
+driving-risk data tertiles --manifest MANIFEST_DIR/train.json --instance-root DATA_ROOT/labels/ins_seg/bitmasks/train --output ANALYSIS_DIR/area_tertiles.json
+driving-risk train --config configs/run_segformer_b2.yaml --manifest MANIFEST_DIR/train.json --data-root DATA_ROOT --seed 17 --output-dir RUN_DIR/train --device cuda
+driving-risk calibrate --config configs/protocols/bdd100k_semseg_v1.yaml --manifest MANIFEST_DIR/calibration.json --checkpoint RUN_DIR/train/final_checkpoint.pt --data-root DATA_ROOT --output-dir RUN_DIR/calibration --device cuda
+driving-risk evaluate --config configs/protocols/bdd100k_semseg_v1.yaml --manifest MANIFEST_DIR/locked_validation.json --checkpoint RUN_DIR/train/final_checkpoint.pt --data-root DATA_ROOT --output-dir RUN_DIR/eval --device cuda
+driving-risk evaluate --config configs/protocols/bdd100k_semseg_v1.yaml --manifest MANIFEST_DIR/locked_validation.json --checkpoint RUN_DIR/train/final_checkpoint.pt --data-root DATA_ROOT --output-dir RUN_DIR/eval_calibrated --device cuda --temperature RUN_DIR/calibration/temperature.json
+driving-risk index --runs-root RUNS_ROOT --config configs/protocols/bdd100k_semseg_v1.yaml --manifest MANIFEST_DIR/locked_validation.json --risk-profile configs/risk_profiles/vru_priority.yaml --output RUNS_ROOT/formal_run_index.json
+driving-risk aggregate --index RUNS_ROOT/formal_run_index.json --output-dir ANALYSIS_DIR
+driving-risk gallery --index RUNS_ROOT/formal_run_index.json --output ANALYSIS_DIR/gallery-manifest.json
+driving-risk extended-metrics --index RUNS_ROOT/formal_run_index.json --manifest MANIFEST_DIR/locked_validation.json --labels-root DATA_ROOT/labels/sem_seg/masks/val --instance-root DATA_ROOT --tertiles ANALYSIS_DIR/area_tertiles.json --output ANALYSIS_DIR/extended-metrics.json
 driving-risk report --claims docs/claims.yaml --artifacts-dir docs/evidence/bdd100k_semseg_v1 --output-dir site
 ```
 

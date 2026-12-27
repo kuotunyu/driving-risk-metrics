@@ -178,9 +178,14 @@ single-byte annotation IDs, so it agreed with a wrong implementation on every on
 of them; and the corroboration rule that replaced the first round of fixes was
 itself replaced once measurement showed what it was really counting.
 
-Instance coverage is published pooled and by class, because 81% of the locked
-cohort's instances are cars and a VRU-priority study must be able to speak about
-persons. The frozen tertile file is identified in the document by its SHA-256, not
+Instance coverage is published pooled and by class so the pooled result does
+not hide performance on persons. For the locked cohort, use the scored
+`instance_count` and `by_class` counts in
+[the extended metrics](evidence/bdd100k_semseg_v1/extended-metrics.json).
+Instances without corroborating semantic pixels are counted separately.
+Training counts used to learn the tertiles describe a different cohort.
+
+The frozen tertile file is identified in the document by its SHA-256, not
 by a path. The set of instance bitmasks a run read is digested and published; it
 is RECORDED, not verified, because no frozen manifest of the bitmasks exists, and
 the document says so rather than implying a check that did not happen. The
